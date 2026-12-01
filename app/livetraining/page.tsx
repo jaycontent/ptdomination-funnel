@@ -3,10 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
-import { calculateTimeRemaining, getNextWebinarDate } from "@/lib/date";
-
-const webinar = getNextWebinarDate();
-const LIVE_CLASS_DATE = webinar.iso;
 
 // Shared typewriter animation hook
 function useTypewriterCycle(
@@ -513,7 +509,6 @@ interface UtmParams {
 export default function LiveTrainingPage() {
   const router = useRouter();
   const ctaRef = useRef<HTMLElement>(null);
-  const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, isExpired: false });
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -546,13 +541,6 @@ export default function LiveTrainingPage() {
   }, []);
 
   useEffect(() => {
-    const update = () => setCountdown(calculateTimeRemaining(LIVE_CLASS_DATE));
-    update();
-    const id = setInterval(update, 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
     const interval = setInterval(() => {
       if (typeof (window as any).fbq === "function") {
         (window as any).fbq("track", "PageView");
@@ -562,7 +550,6 @@ export default function LiveTrainingPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const pad = (n: number) => String(n).padStart(2, "0");
 
   const scrollToCTA = () => {
     ctaRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -574,7 +561,9 @@ export default function LiveTrainingPage() {
     setSubmitError("");
     let ok = false;
     try {
-      const res = await fetch("/api/submit-lead", {
+      // Waitlist, not a class registration: program_waitlist with no webhook,
+      // so nobody gets a Zoom link for a class that is not scheduled.
+      const res = await fetch("/api/submit-waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -582,9 +571,9 @@ export default function LiveTrainingPage() {
           last_name: form.lastName,
           email: form.email,
           phone: form.phone,
-          would_invest: form.invest === "yes" ? "Yes, I would" : "No, just exploring possibilities",
           sms_consent: form.consent,
-          webinar_datetime: webinar.iso,
+          would_invest: form.invest === "yes" ? "Yes, I would" : "No, just exploring possibilities",
+          source_page: "livetraining",
           page_path: pagePath,
           ...utmParams,
         }),
@@ -598,9 +587,7 @@ export default function LiveTrainingPage() {
       setSubmitError("Something went wrong. Please try again.");
       return;
     }
-    // "Yes" leads go to the pixel-tracked confirmation; "No" leads go to a
-    // duplicate with no Facebook pixel event, so we don't report them to Meta.
-    router.push(form.invest === "yes" ? "/livetraining/confirmation" : "/livetraining/confirmation-b");
+    router.push("/waitlist/thanks");
   };
 
   return (
@@ -697,23 +684,9 @@ export default function LiveTrainingPage() {
         className="w-full text-white text-center py-2 px-4 text-xs font-semibold tracking-wide flex items-center justify-center gap-2 sm:gap-3"
         style={{ background: "#0d1221" }}
       >
-        {countdown.isExpired ? (
-          <span className="font-bold uppercase">Live Class Is Starting — Reserve Your Spot Now</span>
-        ) : (
-          <>
-            <span className="uppercase tracking-wider font-bold hidden sm:inline">Registrations Closing In:</span>
-            <span className="uppercase tracking-wider font-bold sm:hidden">Closing In:</span>
-            <span className="inline-flex items-center gap-1 font-mono font-bold text-sm">
-              <span>{pad(countdown.days)}<span className="text-[10px] font-semibold ml-0.5 opacity-60">d</span></span>
-              <span className="opacity-40">:</span>
-              <span>{pad(countdown.hours)}<span className="text-[10px] font-semibold ml-0.5 opacity-60">h</span></span>
-              <span className="opacity-40">:</span>
-              <span>{pad(countdown.minutes)}<span className="text-[10px] font-semibold ml-0.5 opacity-60">m</span></span>
-              <span className="opacity-40">:</span>
-              <span>{pad(countdown.seconds)}<span className="text-[10px] font-semibold ml-0.5 opacity-60">s</span></span>
-            </span>
-          </>
-        )}
+        <span className="font-bold uppercase">
+          No Live Class Currently Scheduled &mdash; Join The Waitlist Below
+        </span>
       </div>
 
       <div className="page-layout">
@@ -737,7 +710,7 @@ export default function LiveTrainingPage() {
                 <svg className="w-4 h-4 flex-shrink-0" style={{ color: "#009fee" }} viewBox="0 0 24 24" fill="currentColor">
                   <path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/>
                 </svg>
-                <span className="text-sm font-semibold tracking-wide text-white">Live on Zoom &nbsp;·&nbsp; {webinar.shortDisplay} &nbsp;·&nbsp; 4:30 PM PST / 7:30 PM EST</span>
+                <span className="text-sm font-semibold tracking-wide text-white">No live class currently scheduled &nbsp;·&nbsp; Content to Cash applications open</span>
               </div>
             </div>
 
@@ -762,7 +735,7 @@ export default function LiveTrainingPage() {
               onClick={scrollToCTA}
               className="lg:hidden pulse-btn accent-btn w-full rounded-xl mt-5 px-6 py-4 flex flex-col items-center justify-center gap-0.5 transition-all duration-200 shadow-lg"
             >
-              <span className="font-extrabold text-lg tracking-wide leading-tight">Register Now</span>
+              <span className="font-extrabold text-lg tracking-wide leading-tight">Apply Now</span>
               <span className="font-normal text-xs opacity-80 tracking-wide">Free 60-Minute Masterclass</span>
             </button>
 
@@ -797,7 +770,7 @@ export default function LiveTrainingPage() {
               onClick={scrollToCTA}
               className="pulse-btn accent-btn lg:hidden inline-block font-extrabold text-lg sm:text-xl px-10 py-5 rounded-xl transition-all duration-200 tracking-wide shadow-lg w-full text-center mt-6"
             >
-              Reserve My Free Spot →
+              Apply Now →
             </button>
           </section>
           </div>
@@ -862,7 +835,7 @@ export default function LiveTrainingPage() {
                 {[
                   "You aren't a fitness trainer ready to add clients to your roster.",
                   "You don't have time or money to grow your business.",
-                  `You're not dedicated enough to your business to actually show up to the live class on ${webinar.dayName}.`,
+                  "You're not dedicated enough to your business to actually do the work once you're in.",
                 ].map((item, i) => (
                   <div key={i} className="flex items-start gap-4 bg-[#0d1221] border border-white/10 rounded-xl px-5 py-4">
                     <span className="flex-shrink-0 w-6 h-6 rounded-full bg-red-500/15 border border-red-500/40 flex items-center justify-center mt-0.5">
@@ -884,9 +857,9 @@ export default function LiveTrainingPage() {
           >
             <div className="max-w-xl mx-auto">
               <h2 className="text-2xl sm:text-3xl font-extrabold mb-2">
-                Save Your <span className="accent-text">Free Spot</span>
+                Join The <span className="accent-text">Waitlist</span>
               </h2>
-              <p className="text-slate-400 text-sm mb-6">{webinar.shortDisplay} · 4:30 PM PST / 7:30 PM EST</p>
+              <p className="text-slate-400 text-sm mb-6">No live class scheduled right now · Apply below for Content to Cash</p>
               <RegistrationForm
                 form={form}
                 setForm={setForm}
@@ -903,9 +876,9 @@ export default function LiveTrainingPage() {
           <div className="w-full">
             <div className="mb-5 text-center">
               <h2 className="text-xl font-extrabold mb-2">
-                Save Your <span className="accent-text">Free Spot</span>
+                Join The <span className="accent-text">Waitlist</span>
               </h2>
-              <p className="text-slate-400 text-sm">{webinar.shortDisplay} · 4:30 PM PST / 7:30 PM EST</p>
+              <p className="text-slate-400 text-sm">No live class scheduled right now · Apply below for Content to Cash</p>
             </div>
             <RegistrationForm
               form={form}
@@ -1070,7 +1043,7 @@ function RegistrationForm({
         disabled={submitting || !form.consent || !form.invest}
         className="pulse-btn accent-btn w-full font-extrabold text-base py-4 rounded-xl transition-all duration-200 tracking-wide shadow-lg disabled:opacity-50 disabled:cursor-not-allowed disabled:animation-none mt-1"
       >
-        {submitting ? "Registering..." : "Register Now →"}
+        {submitting ? "Sending..." : "Apply Now →"}
       </button>
 
       <p className="text-center text-slate-500 text-xs pt-1">No credit card required. 100% free training.</p>

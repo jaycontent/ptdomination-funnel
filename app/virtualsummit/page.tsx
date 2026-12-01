@@ -7,14 +7,6 @@ import Script from "next/script";
 
 const WISTIA_MEDIA_ID = "83nj9ijnkr";
 
-const STORY = [
-  "If you are a personal trainer or online fitness coach that has been wanting to learn how to grow and scale your online fitness coaching business, this is for you.",
-  "We had an in-person event scheduled for August 20 and 21st, live in person in Kelowna, BC, and we were not gonna do a virtual…",
-  "Due to the British Columbia wildfires and the travel restrictions that the BC government has placed, we have decided to cancel the in-person event and do everything 100% online.",
-  "Because we are pivoting to online, this is an opportunity for us to open this up to the community and anybody that is interested in learning how to grow and scale a successful online fitness coaching business.",
-  "Our intention with this event is to raise as much money as possible for those that have been affected by the Kelowna and British Columbia wildfires.",
-  "So this is an opportunity for you to learn from us for free. We never do free online virtual events of this magnitude — and give back to the community and help out families that are in need.",
-];
 
 type UtmParams = {
   utm_source: string | null;
@@ -69,7 +61,8 @@ export default function VirtualSummitPage() {
     setSubmitError("");
     let ok = false;
     try {
-      const res = await fetch("/api/submit-summit", {
+      // Waitlist, not a summit registration: program_waitlist, no webhook.
+      const res = await fetch("/api/submit-waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -78,6 +71,7 @@ export default function VirtualSummitPage() {
           email: form.email,
           phone: form.phone,
           sms_consent: form.consent,
+          source_page: "virtualsummit",
           page_path: pagePath,
           ...utm,
         }),
@@ -91,7 +85,7 @@ export default function VirtualSummitPage() {
       setSubmitError("Something went wrong. Please try again.");
       return;
     }
-    router.push("/virtualsummit/confirmation");
+    router.push("/waitlist/thanks");
   };
 
   return (
@@ -107,12 +101,15 @@ export default function VirtualSummitPage() {
         {/* Hero */}
         <div className="hero">
           <Image src="/ptd-logo-sm.webp" alt="PT Domination" width={170} height={56} className="logo" />
-          <div className="badge">Free Virtual Summit · Aug 20–21</div>
+          <div className="badge">No Summit Currently Scheduled</div>
           <h1>
-            FREE Online Trainer Virtual Summit for Fitness Coaches Who Want to Scale from{" "}
+            For Fitness Coaches Who Want to Scale from{" "}
             <span className="accent">10k – 100k+ per month</span>
           </h1>
-          <p className="sub">From Guest Speakers With 20 Million Combined Social Media Followers</p>
+          <p className="sub">
+            There is no summit on the calendar right now, but Content to Cash &mdash; the program
+            behind it &mdash; is open. Apply for the waitlist below.
+          </p>
         </div>
 
         {/* Video */}
@@ -132,7 +129,7 @@ export default function VirtualSummitPage() {
         {/* Registration form */}
         <div className="form-card" ref={formRef}>
           <div className="form-eyebrow">Registration Form</div>
-          <h2>Save Your Free Seat</h2>
+          <h2>Join the Content to Cash Waitlist</h2>
           <form onSubmit={handleSubmit} className="reg-form">
             <div className="grid2">
               <div>
@@ -200,25 +197,34 @@ export default function VirtualSummitPage() {
             {submitError && <p className="err">{submitError}</p>}
 
             <button type="submit" disabled={submitting || !form.consent} className="submit-btn">
-              {submitting ? "Registering…" : "Register Free →"}
+              {submitting ? "Sending…" : "Apply Now →"}
             </button>
-            <p className="form-note">100% free. Zoom link sent to your email &amp; phone.</p>
+            <p className="form-note">
+              We&rsquo;ll be in touch by email, and you get first notice when the next event is
+              scheduled.
+            </p>
           </form>
         </div>
 
-        {/* Story */}
+        {/* Program note */}
         <div className="story">
-          {STORY.map((p, i) => (
-            <p key={i}>{p}</p>
-          ))}
+          <p>
+            This page previously hosted a free virtual summit. There is no summit scheduled at the
+            moment.
+          </p>
+          <p>
+            What Brian teaches there is the same thing he teaches inside <b>Content to Cash</b>: how
+            to turn the Instagram account you already have into booked sales calls and high-ticket
+            clients, without funnels, ads, or a big following.
+          </p>
           <div className="give-note">
-            100% of the donations on the confirmation page will be sent to the families affected by the
-            wildfires.
+            Join the waitlist and you&rsquo;ll be the first to know when the next event goes on the
+            calendar.
           </div>
           <button className="ghost-btn" onClick={scrollToForm}>
-            Register Free for the Summit →
+            Apply For Content to Cash &rarr;
           </button>
-        </div>
+      </div>
       </div>
 
       <style jsx global>{`

@@ -19,14 +19,9 @@ const WISTIA_ASPECT = "1.8045112781954886";
 
 // Dates and times as they should read on the page. Leave a value empty and the
 // page simply omits it rather than printing a placeholder at a visitor.
-const EVENT_DATES_SHORT = "Nov 21–22";
-const EVENT_DATES_LONG = "Saturday, November 21st & Sunday, November 22nd";
-const EVENT_TIME = ""; // e.g. "9:00 AM PST / 12:00 PM EST"
+const EVENT_DATES_SHORT = "";
+const EVENT_DATES_LONG = "";
 
-// Tag the registration carries into GHL. Keeps this summit's contacts apart
-// from the ones earlier events left behind on the same dates.
-const SUMMIT_TAG = "virtualsummitnovember";
-const EVENT_KEY = "online-trainer-virtual-summit-2026";
 
 // ───────────────────────────────────────────────────────────────────────────
 
@@ -150,7 +145,8 @@ export default function SummitPage() {
     setSubmitError("");
     let ok = false;
     try {
-      const res = await fetch("/api/submit-summit", {
+      // Waitlist, not a summit registration: program_waitlist, no webhook.
+      const res = await fetch("/api/submit-waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -159,8 +155,7 @@ export default function SummitPage() {
           email: form.email,
           phone: form.phone,
           sms_consent: form.consent,
-          event: EVENT_KEY,
-          summit_tag: SUMMIT_TAG,
+          source_page: "summit",
           page_path: pagePath,
           ...utm,
         }),
@@ -174,12 +169,12 @@ export default function SummitPage() {
       setSubmitError("Something went wrong. Please try again.");
       return;
     }
-    router.push("/summit/confirmation");
+    router.push("/waitlist/thanks");
   };
 
   const badgeText = EVENT_DATES_SHORT
     ? `Free 2-Day Virtual Summit · ${EVENT_DATES_SHORT}`
-    : "Free 2-Day Virtual Summit";
+    : "No Summit Currently Scheduled";
 
   return (
     <div className={styles.vs}>
@@ -207,12 +202,13 @@ export default function SummitPage() {
           />
           <div className={styles.badge}>{badgeText}</div>
           <h1>
-            A FREE 2-Day Virtual Summit for Online Coaches Who Want to Scale From{" "}
+            For Online Coaches Who Want to Scale From{" "}
             <span className={styles.accent}>$10K to $100K Per Month</span>
           </h1>
           <p className={styles.sub}>
-            The Instagram algorithm changed in 2026. Get the entire blueprint from start to finish
-            &mdash; what content to post, what to say in the DMs, and what to say on sales calls.
+            There is no summit on the calendar right now. The program behind it is still open though
+            &mdash; <b>Content to Cash</b> is where Brian teaches the whole blueprint: what content to
+            post, what to say in the DMs, and what to say on sales calls. Apply for the waitlist below.
           </p>
         </div>
 
@@ -237,8 +233,8 @@ export default function SummitPage() {
 
         {/* Registration form */}
         <div className={styles.formCard} ref={formRef} id="register">
-          <div className={styles.formEyebrow}>Registration Form</div>
-          <h2>Save Your Free Seat</h2>
+          <div className={styles.formEyebrow}>Waitlist Application</div>
+          <h2>Join the Content to Cash Waitlist</h2>
           <form onSubmit={handleSubmit} className={styles.regForm}>
             <div className={styles.grid2}>
               <div>
@@ -321,10 +317,11 @@ export default function SummitPage() {
               disabled={submitting || !form.consent}
               className={styles.submitBtn}
             >
-              {submitting ? "Registering…" : "Register Free →"}
+              {submitting ? "Sending…" : "Apply Now →"}
             </button>
             <p className={styles.formNote}>
-              100% free. Zoom link sent to your email &amp; phone.
+              We&rsquo;ll be in touch by email, and you get first notice when the next event is
+              scheduled.
             </p>
           </form>
         </div>
@@ -360,13 +357,12 @@ export default function SummitPage() {
           ))}
 
           <div className={styles.noReplay}>
-            I am not going to guarantee a replay. This is broadcast live
-            {EVENT_DATES_LONG ? ` on ${EVENT_DATES_LONG}` : ""}
-            {EVENT_TIME ? `, ${EVENT_TIME}` : ""} &mdash; show up live to get the full blueprint.
+            There is no summit scheduled at the moment. Join the waitlist and you&rsquo;ll be the
+            first to know when the next one goes on the calendar.
           </div>
 
           <button className={styles.ghostBtn} onClick={scrollToForm}>
-            Reserve My Free Seat &rarr;
+            Apply For Content to Cash &rarr;
           </button>
         </div>
       </div>

@@ -4,44 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Script from "next/script";
-import { getNextWebinarDate } from "@/lib/date";
 import { useFbTrack } from "@/lib/useFbTrack";
 import styles from "./ContentCashFlowLiveLanding.module.css";
 
 const WISTIA_MEDIA_ID = "fcoxhrm1hr";
 const WISTIA_ASPECT = "1.8090452261306533";
 
-// Mondays and Thursdays at 3:30 PM PT / 6:30 PM ET, the schedule every
-// webinar page shares. getNextWebinarDate rolls to the next day in the pair as
-// soon as the current one's start time passes.
-const webinar = getNextWebinarDate();
-
-// Webinar-start fields for CRM mapping, matching the format the other PT
-// Domination webinar pages send (webinar_display + a GHL "webinar<month><day>" tag).
-function buildWebinarFields(w: ReturnType<typeof getNextWebinarDate>) {
-  const d = new Date(w.iso);
-  const tzAbbr = (tz: string) =>
-    new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" })
-      .formatToParts(d)
-      .find((p) => p.type === "timeZoneName")?.value || "";
-  const pt = tzAbbr("America/Los_Angeles"); // PDT / PST
-  const et = tzAbbr("America/New_York"); // EDT / EST
-  const afterComma = w.longDisplay.split(", ")[1] || ""; // e.g. "September 24th"
-  const parts = afterComma.split(" ");
-  const monthName = parts[0] || "";
-  const day = (parts[1] || "").replace(/\D/g, "");
-  return {
-    webinar_datetime: w.iso,
-    webinar_display: `${w.dayName}, ${monthName} ${day}, at 3:30 PM ${pt} and 6:30 PM ${et}`,
-    // Just the weekday on its own ("Monday" / "Thursday"), so texts and emails
-    // can drop it in without having to parse it out of webinar_display.
-    webinar_day: w.dayName,
-    // The "ctc" suffix keeps Content-to-Cash tags apart from tags last
-    // year's webinars left on the same calendar date.
-    webinar_month_and_date: `webinar${monthName.toLowerCase()}${day}ctc`,
-  };
-}
-const webinarFields = buildWebinarFields(webinar);
 
 const LEARN = [
   {
@@ -78,9 +46,9 @@ type UtmParams = {
   utm_term: string | null;
 };
 
-// Rendered at both /contenttocash and /contentcashflowlive. basePath decides
-// which confirmation pair the form redirects into.
-export default function ContentCashFlowLiveLanding({ basePath }: { basePath: string }) {
+// Rendered at both /contenttocash and /contentcashflowlive; page_path on the
+// submission is what tells the two apart.
+export default function ContentCashFlowLiveLanding() {
   useFbTrack("PageView");
   const router = useRouter();
   const videoRef = useRef<HTMLDivElement>(null);
@@ -151,10 +119,11 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
     setSubmitError("");
     let ok = false;
     try {
-      // contenttocash_registrations plus the Content-to-Cash Zapier hook, the
-      // same pipeline both URLs have always used. page_path is what tells the
-      // two apart.
-      const res = await fetch("/api/submit-contenttocash", {
+      // Waitlist, not a webinar registration: this writes to program_waitlist
+      // and fires no webhook, so nobody is dropped into an event sequence with
+      // a Zoom link for a training that is not scheduled. page_path still tells
+      // the two URLs apart.
+      const res = await fetch("/api/submit-waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -162,9 +131,7 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
           last_name: form.lastName,
           email: form.email,
           phone: form.phone,
-          // The form no longer asks a qualifying question, so there is no
-          // answer to send. The columns stay in the table for the older rows.
-          ...webinarFields,
+          source_page: "content-to-cash",
           page_path: pagePath,
           ...utm,
         }),
@@ -178,8 +145,7 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
       setSubmitError("Something went wrong. Please try again.");
       return;
     }
-    // Every registrant goes to the pixel-tracked confirmation now.
-    router.push(`${basePath}/confirmation`);
+    router.push("/waitlist/thanks");
   };
 
   return (
@@ -192,10 +158,8 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
       />
 
       <div className={styles.topbar}>
-        Free live training for business owners &nbsp;·&nbsp;{" "}
-        <span>
-          {webinar.longDisplay} at 6:30 PM ET
-        </span>
+        No live training currently scheduled &nbsp;·&nbsp;{" "}
+        <span>Content to Cash applications are open</span>
       </div>
 
       {/* HERO */}
@@ -209,13 +173,14 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
             <span className={styles.u}>Without Funnels, Email Lists, Ads, or Tech</span>
           </h1>
           <p className={styles.sub}>
-            On this free training, Brian Mark (<b>$50M+ in sales, all from Instagram</b>) will draw out
-            the exact 3-part machine his clients use to turn everyday content into booked sales calls with
-            people who already want to buy… including how a client with <b>598 followers</b> used it to
-            have a <b>$15,000 month</b>.
+            There is no live training on the calendar right now. The machine behind it is still open
+            though: Brian Mark (<b>$50M+ in sales, all from Instagram</b>) teaches the exact 3-part system
+            his clients use to turn everyday content into booked sales calls with people who already want
+            to buy &mdash; including how a client with <b>598 followers</b> used it to have a{" "}
+            <b>$15,000 month</b>. It is called <b>Content to Cash</b>, and you can apply below.
           </p>
           <p className={styles.teaser}>
-            On this training Brian is drawing his entire “Conversation Engine” on one slide, the machine
+            Inside the program Brian draws his entire “Conversation Engine” on one slide, the machine
             behind every dollar above. Once you see it, you can’t unsee it.
           </p>
           <div className={styles.heroShot}>
@@ -235,36 +200,39 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
             </div>
           </div>
           <a className={styles.btn} href="#register" onClick={scrollToForm}>
-            SAVE MY SEAT (FREE)
+            APPLY FOR CONTENT TO CASH
           </a>
-          <div className={styles.micro}>Live on Zoom. No replay guaranteed. See event details below.</div>
+          <div className={styles.micro}>
+            No training scheduled right now. Join the waitlist and you get first notice.
+          </div>
         </div>
       </div>
 
       {/* EVENT DETAILS */}
       <section className={styles.details}>
         <div className={`${styles.wrap} ${styles.center}`}>
-          <div className={styles.kicker}>Event Details</div>
-          <h2>The Conversation Engine: Live</h2>
+          <div className={styles.kicker}>Program Details</div>
+          <h2>Content to Cash</h2>
           <div className={styles.detailGrid}>
             <div className={styles.card}>
               <div className={styles.lbl}>What</div>
               <div className={styles.val}>
-                A free, live 60-minute training <em>+ live Q&amp;A after</em>
+                The 3-part Conversation Engine, taught and built with you{" "}
+                <em>&mdash; content, DMs, and sales calls</em>
               </div>
             </div>
             <div className={styles.card}>
               <div className={styles.lbl}>When</div>
               <div className={styles.val}>
-                {webinar.longDisplay}
+                No live training is currently scheduled
                 <br />
-                6:30 PM ET / 3:30 PM PT
+                <em>Join the waitlist and you get first notice when dates go up</em>
               </div>
             </div>
             <div className={styles.card}>
               <div className={styles.lbl}>Where</div>
               <div className={styles.val}>
-                Live on Zoom <em>(link arrives by email the moment you register)</em>
+                Apply below <em>(the team reviews every application and replies by email)</em>
               </div>
             </div>
             <div className={styles.card}>
@@ -286,7 +254,7 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
       {/* WHAT YOU'LL LEARN */}
       <section className={styles.learn}>
         <div className={`${styles.wrap} ${styles.center}`}>
-          <div className={styles.kicker}>On This Free Training</div>
+          <div className={styles.kicker}>Inside Content to Cash</div>
           <h2>What You’ll Learn</h2>
           <ul>
             {LEARN.map((item) => (
@@ -359,7 +327,7 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
           </p>
 
           <form className={styles.formCard} onSubmit={handleSubmit}>
-            <h3>Save Your Seat on the Live Training</h3>
+            <h3>Join the Content to Cash Waitlist</h3>
             <div className={styles.fieldRow}>
               <input
                 type="text"
@@ -392,16 +360,17 @@ export default function ContentCashFlowLiveLanding({ basePath }: { basePath: str
             />
 
             <button className={`${styles.btn} ${styles.submit}`} type="submit" disabled={submitting}>
-              {submitting ? "SAVING YOUR SEAT…" : "SAVE MY SEAT (FREE)"}
+              {submitting ? "SENDING…" : "APPLY NOW"}
             </button>
             {submitError && <div className={styles.formError}>{submitError}</div>}
             <div className={styles.formMicro}>
-              We’ll text and email you the Zoom link. No spam, unsubscribe any time.
+              We’ll be in touch by email about your application, and we’ll let you know the moment a
+              new live training is scheduled. No spam, unsubscribe any time.
             </div>
           </form>
 
           <div className={`${styles.micro} ${styles.muted}`}>
-            Live on Zoom · {webinar.longDisplay} at 6:30 PM ET · Free
+            No live training currently scheduled · Applications reviewed by the team
           </div>
         </div>
       </section>
